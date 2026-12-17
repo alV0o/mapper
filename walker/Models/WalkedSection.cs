@@ -5,9 +5,9 @@ namespace walker.Models;
 
 public partial class WalkedSection
 {
-    public int Id { get; set; }
+    public long Id { get; set; }
 
-    public int SectionId { get; set; }
+    public long SectionId { get; set; }
 
     public int UserId { get; set; }
 

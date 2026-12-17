@@ -5,9 +5,9 @@ namespace walker.Models;
 
 public partial class Street
 {
-    public int Id { get; set; }
+    public long Id { get; set; }
 
-    public int CityId { get; set; }
+    public long CityId { get; set; }
 
     public string Name { get; set; } = null!;
 

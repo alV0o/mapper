@@ -243,3 +243,5 @@ D:\ProgrammingAll\4 курс\walker\walker\bin\Debug\net10.0\Npgsql.EntityFramew
 D:\ProgrammingAll\4 курс\walker\walker\bin\Debug\net10.0\Npgsql.NetTopologySuite.dll
 D:\ProgrammingAll\4 курс\walker\walker\obj\Debug\net10.0\EFCoreNpgsqlNetTopologySuite.cs
 D:\ProgrammingAll\4 курс\walker\walker\obj\Debug\net10.0\walker.sourcelink.json
+D:\ProgrammingAll\4 курс\walker\walker\bin\Debug\net10.0\Swashbuckle.AspNetCore.SwaggerUI.dll
+D:\ProgrammingAll\4 курс\walker\walker\bin\Debug\net10.0\map.json

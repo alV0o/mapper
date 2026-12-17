@@ -58,7 +58,9 @@ public partial class PostgresContext : DbContext
 
             entity.ToTable("cities");
 
-            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Id)
+                .ValueGeneratedNever()
+                .HasColumnName("id");
             entity.Property(e => e.Name).HasColumnName("name");
         });
 
@@ -68,7 +70,9 @@ public partial class PostgresContext : DbContext
 
             entity.ToTable("streets");
 
-            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Id)
+                .ValueGeneratedNever()
+                .HasColumnName("id");
             entity.Property(e => e.CityId).HasColumnName("city_id");
             entity.Property(e => e.Name).HasColumnName("name");
 
