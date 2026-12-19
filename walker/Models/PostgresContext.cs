@@ -89,9 +89,11 @@ public partial class PostgresContext : DbContext
             entity.ToTable("streets_sections");
 
             entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.EndId).HasColumnName("end_id");
             entity.Property(e => e.Geometry)
                 .HasColumnType("geometry(LineString,4326)")
                 .HasColumnName("geometry");
+            entity.Property(e => e.StartId).HasColumnName("start_id");
             entity.Property(e => e.StreetId).HasColumnName("street_id");
 
             entity.HasOne(d => d.Street).WithMany(p => p.StreetsSections)

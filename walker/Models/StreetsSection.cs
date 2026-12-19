@@ -10,6 +10,10 @@ public partial class StreetsSection
 
     public long StreetId { get; set; }
 
+    public long StartId { get; set; }
+
+    public long EndId { get; set; }
+
     public LineString Geometry { get; set; } = null!;
 
     public virtual Street Street { get; set; } = null!;

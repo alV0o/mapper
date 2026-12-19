@@ -11,4 +11,9 @@ public class CitiesService
         _context.Add(city);
         _context.SaveChanges();
     }
+    
+    public HashSet<long> GetIds()
+    {
+        return _context.Cities.Select(city => city.Id).ToHashSet();
+    }
 }

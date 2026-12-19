@@ -56,11 +56,28 @@ public class OsmService
         }
 
         long cityId = 0;
+        List<Street> streets = new();//батч для коммита в бд дорог
+        List<StreetsSection> sections = new();//батч для коммита в бд секций
+        
+        //сервисы
         CitiesService citiesService = new();
         StreetsService streetsService = new();
         StreetsSectionsService  streetsSectionsService = new();
+
+        //уже лежат в бд
+        var citiesInDb = citiesService.GetIds();
+        var streetsInDb = streetsService.GetIds();
+        var sectionsInDb = streetsSectionsService.GetIds();
         while (reader.Read())
         {
+            if (streets.Count >= 1000 || sections.Count >= 5000)
+            {
+                streetsService.Add(streets);
+                streetsSectionsService.Add(sections);
+                streets.Clear();
+                sections.Clear();
+            }
+            
             if (reader.TokenType == JsonTokenType.EndObject) continue;
 
             if (reader.TokenType == JsonTokenType.StartObject)
@@ -70,16 +87,20 @@ public class OsmService
                 if (element.GetProperty("type").GetString() == "node") //в мск проблема с нодами поселков внутри мск!!! (в екб такого нет)
                 {
                     cityId = element.GetProperty("id").GetInt64();
-                    citiesService.Add(
-                        new City{
-                            Id = element.GetProperty("id").GetInt64(),
-                            Name = element.GetProperty("tags").GetProperty("name").GetString(),
-                        }
-                    );
+                    if (citiesInDb.Add(cityId)){
+                        citiesService.Add(
+                            new City
+                            {
+                                Id = element.GetProperty("id").GetInt64(),
+                                Name = element.GetProperty("tags").GetProperty("name").GetString(),
+                            }
+                        );
+                    }
                 } else if (element.GetProperty("type").GetString() == "way")
                 {
                     string streetName;
 
+                    //проверка на безымянную дорогу
                     if (element.GetProperty("tags").TryGetProperty("name", out var name))
                     {
                         streetName = name.GetString();
@@ -88,40 +109,60 @@ public class OsmService
                     {
                         streetName = "UNKNOWN";
                     }
-                    streetsService.Add(
-                        new Street
-                        {
-                            Id =  element.GetProperty("id").GetInt64(),
-                            CityId = cityId,
-                            Name = streetName
-                        }
-                    );
-
-                    var coordinates = element.GetProperty("geometry");
-                    for (int i = 1; i < element.GetProperty("geometry").GetArrayLength(); i++)
+                    //добавления дороги
+                    if (streetsInDb.Add(element.GetProperty("id").GetInt64()))
                     {
-                        var first_coord = new Coordinate();
-                        first_coord.X = coordinates[i - 1].GetProperty("lon").GetDouble();
-                        first_coord.Y = coordinates[i - 1].GetProperty("lat").GetDouble();
-                        
-                        var second_coord = new Coordinate();
-                        second_coord.X = coordinates[i].GetProperty("lon").GetDouble();
-                        second_coord.Y = coordinates[i].GetProperty("lat").GetDouble();
-
-                        var lineString = new LineString(new []{ first_coord, second_coord}); //добавляем коорды в отрезок линии
-                        lineString.SRID = 4326;
-                        
-                        streetsSectionsService.Add(
-                            new StreetsSection
+                        streets.Add(
+                            new Street
                             {
-                                StreetId = element.GetProperty("id").GetInt64(),
-                                Geometry = lineString,
+                                Id = element.GetProperty("id").GetInt64(),
+                                CityId = cityId,
+                                Name = streetName
                             }
                         );
+                    }
+
+                    //добавление секций по дороге
+                    var coordinates = element.GetProperty("geometry");
+                    var nodes =  element.GetProperty("nodes");
+                    for (int i = 1; i < element.GetProperty("geometry").GetArrayLength(); i++)
+                    {
+                        var firstCoord = new Coordinate();
+                        firstCoord.X = coordinates[i - 1].GetProperty("lon").GetDouble();
+                        firstCoord.Y = coordinates[i - 1].GetProperty("lat").GetDouble();
+                        long firstId = nodes[i - 1].GetInt64();
+                        
+                        var secondCoord = new Coordinate();
+                        secondCoord.X = coordinates[i].GetProperty("lon").GetDouble();
+                        secondCoord.Y = coordinates[i].GetProperty("lat").GetDouble();
+                        long secondId = nodes[i].GetInt64();
+
+                        var lineString = new LineString(new []{ firstCoord, secondCoord}); //добавляем коорды в отрезок линии
+                        lineString.SRID = 4326;
+
+                        if (sectionsInDb.Add((element.GetProperty("id").GetInt64(), firstId, secondId)))
+                        {
+                            sections.Add(
+                                new StreetsSection
+                                {
+                                    StreetId = element.GetProperty("id").GetInt64(),
+                                    StartId = firstId,
+                                    EndId = secondId,
+                                    Geometry = lineString,
+                                }
+                            );
+                        }
                     }
                     
                 }
             }
+        }
+        if (streets.Count > 0 || sections.Count > 0)
+        {
+            streetsService.Add(streets);
+            streetsSectionsService.Add(sections);
+            streets.Clear();
+            sections.Clear();
         }
     }
 }
