@@ -1,24 +1,24 @@
 ﻿using walker.Models;
 
-namespace walker.Services;
+namespace walker.Repository;
 
-public class DbService
+public class DbContext
 {
     private PostgresContext _context;
     public PostgresContext Context =>  _context;
-    private static DbService? _instance;
+    private static DbContext? _instance;
 
-    public static DbService Instance
+    public static DbContext Instance
     {
         get
         {
             if (_instance == null)
-                _instance = new DbService();
+                _instance = new DbContext();
             return _instance;
         }
     }
 
-    private DbService()
+    private DbContext()
     {
         _context = new PostgresContext();
     }

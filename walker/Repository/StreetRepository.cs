@@ -1,10 +1,10 @@
 ﻿using walker.Models;
 
-namespace walker.Services;
+namespace walker.Repository;
 
-public class StreetsService
+public class StreetRepository
 {
-    private readonly PostgresContext _context = DbService.Instance.Context;
+    private readonly PostgresContext _context = DbContext.Instance.Context;
 
     public void Add(Street street)
     {
@@ -21,5 +21,10 @@ public class StreetsService
     public HashSet<long> GetIds()
     {
         return _context.Streets.Select(street => street.Id).ToHashSet();
+    }
+
+    public Street GetById(long id)
+    {
+        return _context.Streets.First(street => street.Id == id);
     }
 }

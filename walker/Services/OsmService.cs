@@ -1,16 +1,18 @@
-﻿using System.Text;
+﻿using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using NetTopologySuite.Geometries;
 using walker.Models;
+using walker.Repository;
 using Task = System.Threading.Tasks.Task;
 
 namespace walker.Services;
 
-public class OsmService
+public static class OsmService
 {
     private static readonly Uri _address = new Uri("https://maps.vk.com/osm/tools/overpass/api/interpreter");
     private static HttpClient  _client = new();
-    public async Task GetMap(double latitude, double longitude)
+    public static async Task GetMap(double latitude, double longitude)
     {
         var query = FormattableString.Invariant($"""
                     [out:json][timeout:90];
@@ -36,17 +38,20 @@ public class OsmService
         if (!response.IsSuccessStatusCode)
         {
             File.WriteAllText("error.json", await response.Content.ReadAsStringAsync());
-            throw new Exception("Ошибка в получении");
+            throw new Exception("Error loading map");
         }
         
         File.WriteAllText("map.json", await response.Content.ReadAsStringAsync());
         
         var data = Encoding.UTF8.GetBytes(await response.Content.ReadAsStringAsync());
         
-        ReadOsmAnswer(data);
+        long cityId = ReadOsmAnswer(data);
+        
+        if (cityId == 0) throw new Exception("City not found");
+        await CreateJsonMap(cityId);
     }
 
-    private void ReadOsmAnswer(byte[] data) //читать не весь json документ разом, а построчно 
+    private static long ReadOsmAnswer(byte[] data) //читать не весь json документ разом, а построчно 
     {
         Utf8JsonReader reader = new(data);
         //про типы tokentype - https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsontokentype?view=net-10.0#definition
@@ -59,21 +64,21 @@ public class OsmService
         List<Street> streets = new();//батч для коммита в бд дорог
         List<StreetsSection> sections = new();//батч для коммита в бд секций
         
-        //сервисы
-        CitiesService citiesService = new();
-        StreetsService streetsService = new();
-        StreetsSectionsService  streetsSectionsService = new();
+        //репозитории
+        CityRepository cityRepository = new();
+        StreetRepository streetRepository = new();
+        StreetsSectionRepository  streetsSectionRepository = new();
 
         //уже лежат в бд
-        var citiesInDb = citiesService.GetIds();
-        var streetsInDb = streetsService.GetIds();
-        var sectionsInDb = streetsSectionsService.GetIds();
+        var citiesInDb = cityRepository.GetIds();
+        var streetsInDb = streetRepository.GetIds();
+        var sectionsInDb = streetsSectionRepository.GetIds();
         while (reader.Read())
         {
             if (streets.Count >= 1000 || sections.Count >= 5000)
             {
-                streetsService.Add(streets);
-                streetsSectionsService.Add(sections);
+                streetRepository.Add(streets);
+                streetsSectionRepository.Add(sections);
                 streets.Clear();
                 sections.Clear();
             }
@@ -88,7 +93,7 @@ public class OsmService
                 {
                     cityId = element.GetProperty("id").GetInt64();
                     if (citiesInDb.Add(cityId)){
-                        citiesService.Add(
+                        cityRepository.Add(
                             new City
                             {
                                 Id = element.GetProperty("id").GetInt64(),
@@ -159,10 +164,33 @@ public class OsmService
         }
         if (streets.Count > 0 || sections.Count > 0)
         {
-            streetsService.Add(streets);
-            streetsSectionsService.Add(sections);
+            streetRepository.Add(streets);
+            streetsSectionRepository.Add(sections);
             streets.Clear();
             sections.Clear();
         }
+
+        return cityId;
+    }
+
+    private static async Task CreateJsonMap(long cityId)
+    {
+        StreetsSectionRepository repository = new();
+        
+        var sections = repository.GetByCityId(cityId);
+        
+        Directory.CreateDirectory("Maps");
+        string path = Path.Combine("Maps", $"{cityId}.json.gz");
+        string tempPath = path + ".temp"; //путь для временного файла для защиты при сбоях (чтобы не использовать некорректный файл)
+
+        await using (var file = File.Create(tempPath))
+        {
+            await using (var gzip = new GZipStream(file, CompressionMode.Compress))
+            {
+                await JsonSerializer.SerializeAsync(gzip, sections);
+            }
+        }
+        
+        File.Move(tempPath, path, true);
     }
 }

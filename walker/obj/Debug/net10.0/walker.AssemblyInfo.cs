@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("walker")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0ee543f34fe61ce5ce909931cf29908a684c131a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0735cf09086a17e5f8b87bedbdf5055a9f33ee9f")]
 [assembly: System.Reflection.AssemblyProductAttribute("walker")]
 [assembly: System.Reflection.AssemblyTitleAttribute("walker")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
