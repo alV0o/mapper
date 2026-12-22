@@ -246,3 +246,5 @@ D:\ProgrammingAll\4 курс\walker\walker\obj\Debug\net10.0\walker.sourcelink.j
 D:\ProgrammingAll\4 курс\walker\walker\bin\Debug\net10.0\Swashbuckle.AspNetCore.SwaggerUI.dll
 D:\ProgrammingAll\4 курс\walker\walker\bin\Debug\net10.0\map.json
 D:\ProgrammingAll\4 курс\walker\walker\bin\Debug\net10.0\error.json
+D:\ProgrammingAll\4 курс\walker\walker\bin\Debug\net10.0\city.json
+D:\ProgrammingAll\4 курс\walker\walker\bin\Debug\net10.0\error_city.json

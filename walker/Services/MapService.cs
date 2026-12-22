@@ -5,53 +5,67 @@ using walker.Repository;
 
 namespace walker.Services;
 
-public static class MapService
+public class MapService(
+    CityRepository cityRepository,
+    StreetRepository streetRepository,
+    StreetsSectionRepository streetsSectionRepository,
+    WalkedSectionRepository walkedSectionRepository,
+    OsmService osmService)
 {
+    
     //главный метод для инициализации в контроллере
-    public static MapResponseDto SyncMap(MapRequestDto requestDto)
+    public async Task<MapResponseDto> SyncMap(MapRequestDto requestDto)
     {
-        if (requestDto.Coordinates.Count == 0) throw new Exception("User coordinates are empty");
         var coordinates = requestDto.Coordinates.Select(c => c.ToCoordinate()).ToList();
-        var walkedSectionIds = GetWalkedSections(requestDto.UserId, coordinates, out long cityId);
+        var result = await GetWalkedSections(requestDto.UserId, requestDto.CityId, coordinates);
         
         MapResponseDto answer = new();
-        CityRepository cityRepository = new();
+        if (result.CityId == 0) return answer; //если город не найден - сразу возвращаем пустой ответ
         
-        if (cityId != requestDto.CityId)
+        if (result.CityId != requestDto.CityId || requestDto.CityId == 0)
         {
             answer.City = new CityDto
             {
-                Id = cityId,
-                Name = cityRepository.GetById(cityId).Name,
+                Id = result.CityId,
+                Name = cityRepository.GetById(result.CityId).Name,
             };
-            answer.MapUrl = $"/api/map/{cityId}";
+
+            answer.MapUrl = $"/api/map/{result.CityId}";
         } 
-        else if(!walkedSectionIds.SetEquals(requestDto.MatchedSectionIds))
+        else if(!result.SectionIds.SetEquals(requestDto.MatchedSectionIds))
         {
-            answer.WalkedSectionIds = walkedSectionIds.ToArray();
+            answer.WalkedSectionIds = result.SectionIds.ToArray();
         }
         return answer;
     }
     
-    private static HashSet<long> GetWalkedSections(int userId, List<Coordinate> coordinates, out long cityId)//берем батч сырых координат от юзера 
+    private async Task<(long CityId, HashSet<long> SectionIds)> GetWalkedSections(int userId, long cityId, List<Coordinate> coordinates)//берем батч сырых координат от юзера 
     {
         HashSet<long> walkedSectionIds = new();//если будет условно 5 координат на одной секции
         
-        StreetsSectionRepository  streetsSectionRepository = new();
-        StreetRepository streetRepository = new();
-        WalkedSectionRepository walkedSectionRepository = new();
-
         List<WalkedSection> walkedSections = new();
-        cityId = 0;
+        long foundCityId = 0;
+        long? lastStreetId = null; //id последней пройденной секции
         foreach (var coordinate in coordinates)
         {
             var candidates = streetsSectionRepository.GetByCoordinate(coordinate, 25);
+            if (candidates.Count == 0) //если нет кандидатов в бд - определяем город
+            {
+                var city = await osmService.GetCity(coordinate.Y, coordinate.X);
+                if (city == null) continue;//если координаты вне города - пропускаем координату
+                foundCityId = city.Id;
+                candidates = streetsSectionRepository.GetByCoordinate(coordinate, 25); //ищем кандидатов с новыми
+                                                                                             //полученными данными
+            }
+            
+            if (candidates.Count == 0) continue; //координата не на дороге - переходим к следующей
             
             MapMatchingService.Filter1(candidates);
             MapMatchingService.Filter2(candidates);
             var foundSection = MapMatchingService.Filter3(candidates);
-
-            cityId = streetRepository.GetById(foundSection.StreetId).CityId;
+            
+            lastStreetId = foundSection.StreetId;
+            
             if (walkedSectionIds.Add(foundSection.Id))
             {
                 walkedSections.Add(
@@ -63,8 +77,13 @@ public static class MapService
                     });
             }
         }
+
+        if (lastStreetId != null)
+        {
+            foundCityId = streetRepository.GetById(lastStreetId.Value).CityId;
+        }
         
         walkedSectionRepository.Add(walkedSections);
-        return walkedSectionIds;
+        return (foundCityId, walkedSectionIds);
     }
 }

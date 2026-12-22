@@ -2,9 +2,9 @@
 
 namespace walker.Repository;
 
-public class StreetRepository
+public class StreetRepository(PostgresContext context)
 {
-    private readonly PostgresContext _context = DbContext.Instance.Context;
+    private readonly PostgresContext _context = context;
 
     public void Add(Street street)
     {

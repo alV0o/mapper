@@ -8,16 +8,11 @@ namespace walker.Controllers
 {
     [Route("api/map")]
     [ApiController]
-    public class CoordController : ControllerBase
+    public class CoordController(
+        MapService mapService,
+        OsmService osmService,
+        WalkedSectionRepository walkedSectionRepository) : ControllerBase
     {
-        //тестовый эндпоинт для скачивания карты
-        [HttpPost("osm")]
-        public async Task<IActionResult> GetOSM(double lat, double lon)
-        {
-            await OsmService.GetMap(lat, lon);
-            return Ok();
-        }
-
         [HttpGet("{cityId:long}")]
         public IActionResult GetMap([FromRoute] long cityId)
         {
@@ -32,14 +27,15 @@ namespace walker.Controllers
         [HttpGet("{cityId:long}/walked")]
         public IActionResult GetWalked([FromRoute]long cityId, int userId)
         {
-            WalkedSectionRepository repository = new();
-            return Ok(repository.GetIds(userId, cityId));
+            return Ok(walkedSectionRepository.GetIds(userId, cityId));
         }
 
         [HttpPost("sync")]
-        public IActionResult PostSync(MapRequestDto requestDtoDto)
+        public async Task<IActionResult> PostSync(MapRequestDto requestDto)
         {
-            var response = MapService.SyncMap(requestDtoDto);
+            if (requestDto.Coordinates.Count == 0) return BadRequest("User coordinates are empty");
+            
+            var response = await mapService.SyncMap(requestDto);
             return Ok(response);
         }
     }

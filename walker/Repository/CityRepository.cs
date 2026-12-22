@@ -2,9 +2,9 @@
 
 namespace walker.Repository;
 
-public class CityRepository
+public class CityRepository(PostgresContext context)
 {
-    private readonly PostgresContext _context = DbContext.Instance.Context;
+    private readonly PostgresContext _context = context;
 
     public void Add(City city)
     {
@@ -17,8 +17,8 @@ public class CityRepository
         return _context.Cities.Select(city => city.Id).ToHashSet();
     }
 
-    public City GetById(long id)
+    public City? GetById(long id)
     {
-        return _context.Cities.First(c => c.Id == id);
+        return _context.Cities.FirstOrDefault(c => c.Id == id);
     }
 }

@@ -2,56 +2,44 @@
 using System.Text;
 using System.Text.Json;
 using NetTopologySuite.Geometries;
+using walker.Dtos;
 using walker.Models;
 using walker.Repository;
 using Task = System.Threading.Tasks.Task;
 
 namespace walker.Services;
 
-public static class OsmService
+public class OsmService(
+    CityRepository cityRepository,
+    StreetRepository streetRepository,
+    StreetsSectionRepository streetsSectionRepository)
 {
     private static readonly Uri _address = new Uri("https://maps.vk.com/osm/tools/overpass/api/interpreter");
     private static HttpClient  _client = new();
-    public static async Task GetMap(double latitude, double longitude)
+
+    private async Task GetMap(long cityId, long areaId, string areaType)
     {
         var query = FormattableString.Invariant($"""
-                    [out:json][timeout:90];
-                    
-                    is_in({latitude}, {longitude})->.a;
-                    area.a[place~"city|town|village|hamlet"]->.searchArea;
-                    
-                    node(area.searchArea)[place~"city|town|village|hamlet"]->.townNode;
-                    
-                    way(area.searchArea)["highway"]->.roads;
+                         [out:json][timeout:90];
 
-                    (.townNode; .roads;);
-                    out geom;
-                    """);
+                         {areaType}({areaId})->.searchArea;
 
-        var content = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            { "data", query }
-        });
-        
-        var response = await _client.PostAsync(_address, content);
+                         way(area.searchArea)["highway"];
 
-        if (!response.IsSuccessStatusCode)
-        {
-            File.WriteAllText("error.json", await response.Content.ReadAsStringAsync());
-            throw new Exception("Error loading map");
-        }
+                         out geom;
+                         """);
+
+        var json = await SendQuery(query);
         
-        File.WriteAllText("map.json", await response.Content.ReadAsStringAsync());
+        File.WriteAllText("map.json", json);
         
-        var data = Encoding.UTF8.GetBytes(await response.Content.ReadAsStringAsync());
+        var data = Encoding.UTF8.GetBytes(json);
         
-        long cityId = ReadOsmAnswer(data);
-        
-        if (cityId == 0) throw new Exception("City not found");
+        ImportRoads(data, cityId);
         await CreateJsonMap(cityId);
     }
 
-    private static long ReadOsmAnswer(byte[] data) //читать не весь json документ разом, а построчно 
+    private void ImportRoads(byte[] data, long cityId) //читать не весь json документ разом, а построчно 
     {
         Utf8JsonReader reader = new(data);
         //про типы tokentype - https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsontokentype?view=net-10.0#definition
@@ -59,18 +47,11 @@ public static class OsmService
         {
             if (reader.TokenType == JsonTokenType.PropertyName && reader.GetString() == "elements") break;
         }
-
-        long cityId = 0;
+        
         List<Street> streets = new();//батч для коммита в бд дорог
         List<StreetsSection> sections = new();//батч для коммита в бд секций
-        
-        //репозитории
-        CityRepository cityRepository = new();
-        StreetRepository streetRepository = new();
-        StreetsSectionRepository  streetsSectionRepository = new();
 
         //уже лежат в бд
-        var citiesInDb = cityRepository.GetIds();
         var streetsInDb = streetRepository.GetIds();
         var sectionsInDb = streetsSectionRepository.GetIds();
         while (reader.Read())
@@ -89,19 +70,8 @@ public static class OsmService
             {
                 using var jsonDocument = JsonDocument.ParseValue(ref reader); //получает весь объект до закрывающей скобки
                 var element =  jsonDocument.RootElement;
-                if (element.GetProperty("type").GetString() == "node") //в мск проблема с нодами поселков внутри мск!!! (в екб такого нет)
-                {
-                    cityId = element.GetProperty("id").GetInt64();
-                    if (citiesInDb.Add(cityId)){
-                        cityRepository.Add(
-                            new City
-                            {
-                                Id = element.GetProperty("id").GetInt64(),
-                                Name = element.GetProperty("tags").GetProperty("name").GetString(),
-                            }
-                        );
-                    }
-                } else if (element.GetProperty("type").GetString() == "way")
+                //в мск проблема с нодами поселков внутри мск!!! (в екб такого нет)
+                if (element.GetProperty("type").GetString() == "way")
                 {
                     string streetName;
 
@@ -169,15 +139,12 @@ public static class OsmService
             streets.Clear();
             sections.Clear();
         }
-
-        return cityId;
     }
 
-    private static async Task CreateJsonMap(long cityId)
+    private async Task CreateJsonMap(long cityId)
     {
-        StreetsSectionRepository repository = new();
         
-        var sections = repository.GetByCityId(cityId);
+        var sections = streetsSectionRepository.GetByCityId(cityId);
         
         Directory.CreateDirectory("Maps");
         string path = Path.Combine("Maps", $"{cityId}.json.gz");
@@ -192,5 +159,95 @@ public static class OsmService
         }
         
         File.Move(tempPath, path, true);
+    }
+
+    public async Task<CityDto?> GetCity(double latitude, double longitude)
+    {
+        var query = FormattableString.Invariant($"""
+                         [out:json][timeout:90];
+
+                         is_in({latitude}, {longitude})->.a;
+                         area.a[place~"city|town|village|hamlet"]->.searchArea;
+
+                         node(area.searchArea)[place~"city|town|village|hamlet"]->.townNode;
+
+                         (.searchArea; .townNode;);
+                         out tags;
+                         """);
+
+        var json = await SendQuery(query);
+        
+        File.WriteAllText("city.json", json);
+        
+        using JsonDocument doc = JsonDocument.Parse(json);
+        var elements = doc.RootElement.GetProperty("elements");
+        if (elements.GetArrayLength() == 0) return null;
+        
+        JsonElement? cityNode = null;
+        JsonElement? cityArea = null;
+
+        foreach (var element in elements.EnumerateArray())
+        {
+            var type = element.GetProperty("type").GetString();
+            if (type == "node") cityNode = element;
+            if (type == "area" || type == "way") cityArea = element;
+        }
+        
+        if (cityNode == null || cityArea == null) return null;
+
+        long cityId = cityNode.Value.GetProperty("id").GetInt64();
+        long areaId = cityArea.Value.GetProperty("id").GetInt64();
+        
+        string cityName = cityNode.Value.GetProperty("tags").GetProperty("name").GetString();
+        string areaType = cityArea.Value.GetProperty("type").GetString(); //для определения параметра по которому ищем дороги
+                                                                          //в определенном НП(по way или по area)
+
+        if (cityRepository.GetById(cityId) == null)
+        {
+            cityRepository.Add(new City
+            {
+                Id = cityId,
+                Name = cityName
+            });
+        }
+        
+        if (!File.Exists(Path.Combine("Maps", $"{cityId}.json.gz")))//для исключения проблем с оборванной загрузкой данных в бд
+                                                                    //(наличие файла - гарант, что город полноценно лежит в бд)
+        {
+            await GetMap(cityId, areaId, areaType);
+        }
+        
+        return new CityDto
+        {
+            Id = cityId,
+            Name = cityName,
+        };
+    }
+    
+    private async Task<string> SendQuery(string query)
+    {
+        for (int i = 0; i < 4; i++) //4 раза к osm отправляет запрос чтобы все отработало 
+        {
+            using var content = new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    { "data", query }
+                });
+
+            using var response = await _client.PostAsync(_address, content);
+
+            if (response.IsSuccessStatusCode)
+                return await response.Content.ReadAsStringAsync();
+
+            //если запросы 400+ то исключение
+            if ((int)response.StatusCode != 429 && (int)response.StatusCode < 500)
+                response.EnsureSuccessStatusCode();
+
+            //увеличивает дилей между запросами 
+            if (i < 3)
+                await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, i)));
+        }
+
+        throw new Exception("Overpass API недоступен");
     }
 }

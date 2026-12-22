@@ -1,0 +1,48 @@
+# .NET build, publish and test output
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+*.binlog
+
+# Visual Studio and JetBrains Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.rsuser
+*.sln.docstates
+*.sln.iml
+_ReSharper*/
+
+# Overpass responses and generated city maps
+/walker/map.json
+/walker/error.json
+/walker/Maps/*.json.gz
+/walker/Maps/*.json.gz.temp
+/walker/Maps/*.json.gz.tmp
+
+# Local configuration and publishing credentials
+.env
+.env.*
+!.env.example
+!.env.template
+appsettings.Local.json
+appsettings.*.Local.json
+*.pubxml.user
+*.publishsettings
+*.pfx
+*.p12
+
+# Logs, local Python tools and OS metadata
+*.log
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+Desktop.ini

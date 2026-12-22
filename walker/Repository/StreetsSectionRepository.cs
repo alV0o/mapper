@@ -5,9 +5,9 @@ using walker.Models;
 
 namespace walker.Repository;
 
-public class StreetsSectionRepository
+public class StreetsSectionRepository(PostgresContext context)
 {
-    private readonly PostgresContext _context = DbContext.Instance.Context;
+    private readonly PostgresContext _context = context;
 
     public void Add(StreetsSection streetsSection)
     {
