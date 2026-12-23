@@ -13,7 +13,7 @@ public class MapService(
     OsmService osmService)
 {
     
-    //главный метод для инициализации в контроллере
+    //главный метод для инициализации/синхронизации в контроллере
     public async Task<MapResponseDto> SyncMap(MapRequestDto requestDto)
     {
         var coordinates = requestDto.Coordinates.Select(c => c.ToCoordinate()).ToList();
@@ -46,6 +46,8 @@ public class MapService(
         List<WalkedSection> walkedSections = new();
         long foundCityId = 0;
         long? lastStreetId = null; //id последней пройденной секции
+        Coordinate? previousCoordinate = null;
+        StreetsSection? previousSection = null;
         foreach (var coordinate in coordinates)
         {
             var candidates = streetsSectionRepository.GetByCoordinate(coordinate, 25);
@@ -60,9 +62,17 @@ public class MapService(
             
             if (candidates.Count == 0) continue; //координата не на дороге - переходим к следующей
             
-            MapMatchingService.Filter1(candidates);
-            MapMatchingService.Filter2(candidates);
-            var foundSection = MapMatchingService.Filter3(candidates);
+            var foundSection = MapMatchingService.Match(
+                candidates,
+                coordinate,
+                previousCoordinate,
+                previousSection);
+
+            if (foundSection == null)
+                continue;
+
+            previousCoordinate = coordinate;
+            previousSection = foundSection;
             
             lastStreetId = foundSection.StreetId;
             

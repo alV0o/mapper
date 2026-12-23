@@ -39,9 +39,9 @@ public class OsmService(
         await CreateJsonMap(cityId);
     }
 
-    private void ImportRoads(byte[] data, long cityId) //читать не весь json документ разом, а построчно 
+    private void ImportRoads(byte[] data, long cityId) 
     {
-        Utf8JsonReader reader = new(data);
+        Utf8JsonReader reader = new(data);//читать не весь json документ разом, а построчно 
         //про типы tokentype - https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsontokentype?view=net-10.0#definition
         while (reader.Read())
         {

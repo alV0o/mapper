@@ -2,8 +2,8 @@
   "version": 0.6,
   "generator": "Overpass API 0.7.62.4 2390de5a",
   "osm3s": {
-    "timestamp_osm_base": "2026-12-22T16:42:44Z",
-    "timestamp_areas_base": "2026-12-22T14:47:05Z",
+    "timestamp_osm_base": "2026-12-23T16:56:45Z",
+    "timestamp_areas_base": "2026-12-23T12:47:21Z",
     "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
   },
   "elements": [
@@ -11,8 +11,6 @@
 {
   "type": "node",
   "id": 27503892,
-  "lat": 56.8382071,
-  "lon": 60.6007886,
   "tags": {
     "addr:country": "RU",
     "addr:region": "Свердловская область",
@@ -147,6 +145,58 @@
     "wikidata": "Q887",
     "wikimedia_commons": "Category:Yekaterinburg",
     "wikipedia": "ru:Екатеринбург"
+  }
+},
+{
+  "type": "area",
+  "id": 3606564910,
+  "tags": {
+    "addr:country": "RU",
+    "addr:region": "Свердловская область",
+    "alt_name:ar": "ييكاتيرينبرج",
+    "alt_name:en": "Ekaterinburg",
+    "int_name": "Yekaterinburg",
+    "name": "Екатеринбург",
+    "name:ar": "يكاترينبورغ",
+    "name:ba": "Екатеринбург",
+    "name:be": "Екацерынбург",
+    "name:ca": "Iekaterinburg",
+    "name:de": "Jekaterinburg",
+    "name:en": "Yekaterinburg",
+    "name:eo": "Jekaterinburgo",
+    "name:es": "Ekaterimburgo",
+    "name:fi": "Jekaterinburg",
+    "name:fr": "Iekaterinbourg",
+    "name:hr": "Jekaterinburg",
+    "name:hu": "Jekatyerinburg",
+    "name:is": "Katrínarborg",
+    "name:it": "Ekaterinburg",
+    "name:ja": "エカテリンブルク",
+    "name:ku": "Yêkaterînbûrg",
+    "name:nl": "Jekaterinenburg",
+    "name:ru": "Екатеринбург",
+    "name:sk": "Jekaterinburg",
+    "name:sl": "Jekaterinburg",
+    "name:uk": "Єкатеринбурґ",
+    "old_name": "Свердловск",
+    "old_name:en": "Sverdlovsk",
+    "old_name:eo": "Sverdlovsko",
+    "old_name:it": "Caterimburgo / Ecaterimburgo / Sverdlovsk",
+    "old_name:ku": "Sverdlovsk",
+    "old_name:sk": "Sverdlovsk",
+    "old_name:sl": "Sverdlovsk",
+    "old_name:uk": "Свердловськ",
+    "place": "city",
+    "population": "1495066",
+    "population:date": "2021-01-01",
+    "short_name:ru": "Екб",
+    "start_date": "1723",
+    "type": "multipolygon",
+    "wikidata": "Q887",
+    "wikipedia:de": "Jekaterinburg",
+    "wikipedia:en": "Yekaterinburg",
+    "wikipedia:fr": "Iekaterinbourg",
+    "wikipedia:it": "Ekaterinburg"
   }
 }
 
